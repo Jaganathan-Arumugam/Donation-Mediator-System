@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Public Donor Module - Food Donation Form</title>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-storage.js"></script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <script id="firebase-config">
+        // Your provided Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyDa5e0YMR_fHMVRphg-xy04ijCxsKjzfO8",
+            authDomain: "donor-1fc2a.firebaseapp.com",
+            databaseURL: "https://donor-1fc2a-default-rtdb.firebaseio.com",
+            projectId: "donor-1fc2a",
+            storageBucket: "donor-1fc2a.firebasestorage.app",
+            messagingSenderId: "781236410191",
+            appId: "1:781236410191:web:5314890051b579d156d73a"
+        };
+        
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+        const auth = firebase.auth();
+        const db = firebase.database();
+        const storage = firebase.storage();
+    </script>
+
+    <style>
+        :root {
+            --primary-color: #dc3545; /* Red for Donor */
+            --primary-dark: #c82333;
+            --accent-color: #28a745;
+            --accent-dark: #218838;
+            --light-bg: #f8f9fa;
+            --card-bg: #ffffff;
+            --text-color: #343a40;
+            --secondary-text: #6c757d;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: Arial, sans-serif; background-color: var(--light-bg); color: var(--text-color); }
+        a { text-decoration: none; color: inherit; }
+
+        .navbar {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 15px 50px; background-color: var(--card-bg);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+        .logo { font-size: 24px; font-weight: bold; color: var(--primary-color); }
+        .logout-btn { 
+            border: 1px solid var(--primary-color); 
+            background: none; 
+            color: var(--primary-color); 
+            padding: 8px 12px; 
+            border-radius: 4px; 
+            cursor: pointer; 
+            font-weight: 600; 
+        }
+        .logout-btn:hover { background: var(--primary-color); color: #fff; }
+
+        .dashboard-container {
+            display: grid;
+            grid-template-columns: 1fr 2fr; /* Smaller sidebar, larger main content */
+            gap: 30px;
+            max-width: 1400px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+
+        .sidebar {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .sidebar h3 {
+            color: var(--primary-color);
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+        }
+
+        .sidebar .nav-link {
+            display: flex; align-items: center;
+            padding: 12px 15px; margin-bottom: 5px;
+            cursor: pointer; color: var(--text-color);
+            border-radius: 4px;
+            transition: background-color 0.3s;
+        }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active {
+            background-color: #fce4e4; /* Light red background */
+            color: var(--primary-color);
+            font-weight: 600;
+        }
+        .sidebar .material-icons { margin-right: 10px; font-size: 20px; }
+
+        .main-content {
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .section-title {
+            font-size: 1.8em;
+            color: var(--primary-color);
+            border-left: 4px solid var(--accent-color);
+            padding-left: 10px;
+            margin-bottom: 30px;
+        }
+
+        .module-section { display: none; }
+        .module-section.active { display: block; }
+
+        /* Form Styles */
+        .donation-form label {
+            display: block; font-weight: 600; margin-top: 15px; margin-bottom: 5px;
+        }
+        .donation-form input, .donation-form textarea, .donation-form select {
+            width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px;
+            font-size: 1em;
+        }
+        .form-row {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+        }
+
+        .btn-submit-donation {
+            background: var(--primary-color); color: white; padding: 12px 25px;
+            border: none; border-radius: 6px; cursor: pointer; font-weight: 700;
+            margin-top: 25px; width: 100%; transition: background-color 0.3s;
+        }
+        .btn-submit-donation:hover { background: var(--primary-dark); }
+        
+        #trustResults { margin-top: 15px; }
+        .trust-item { 
+            border: 1px solid #eee; 
+            padding: 10px; 
+            margin-bottom: 10px; 
+            border-radius: 4px; 
+            background: #f9f9f9;
+        }
+        .trust-item button {
+            background: var(--accent-color); 
+            color: white; 
+            border: none; 
+            padding: 6px 10px; 
+            border-radius: 4px; 
+            cursor: pointer; 
+            margin-left: 10px;
+        }
+        
+        /* History Styles */
+        .history-item {
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 6px;
+            border-left: 5px solid var(--primary-color);
+        }
+        .history-item.status-collected { border-left-color: var(--accent-color); }
+        .history-item.status-pending { border-left-color: #ffc107; }
+        .history-item.status-rejected { border-left-color: var(--secondary-text); }
+        
+        .status-badge {
+            display: inline-block; padding: 4px 8px; border-radius: 4px; font-weight: 600;
+            font-size: 0.9em; margin-left: 10px;
+        }
+        .status-badge.Collected { background: #d4edda; color: #155724; }
+        .status-badge.Pending { background: #fff3cd; color: #856404; }
+        .status-badge.Rejected { background: #f8d7da; color: #721c24; }
+
+        /* Loader */
+        #loader {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.8); z-index: 999; justify-content: center; align-items: center;
+        }
+        .spinner {
+            border: 6px solid #f3f3f3; border-top: 6px solid var(--primary-color);
+            border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <div id="loader"><div class="spinner"></div></div>
+
+    <header class="navbar">
+        <div class="logo">Donor Portal</div>
+        <nav>
+            <button onclick="logout()" class="logout-btn">Logout</button>
+        </nav>
+    </header>
+
+    <div class="dashboard-container">
+        <div class="sidebar">
+            <h3>Welcome, <span id="donorNameDisplay">Donor</span>!</h3>
+            <a class="nav-link active" onclick="showModule('donation-form-module', this)">
+                <span class="material-icons">add_box</span> Post New Donation
+            </a>
+            <a class="nav-link" onclick="showModule('donation-history-module', this)">
+                <span class="material-icons">history</span> Donation History
+            </a>
+            <a class="nav-link" onclick="showModule('profile-module', this)">
+                <span class="material-icons">account_circle</span> My Profile
+            </a>
+        </div>
+
+        <div class="main-content">
+            <div id="status-message"></div>
+
+            <div id="donation-form-module" class="module-section active">
+                <h3 class="section-title">Post a New Food Donation</h3>
+                <form id="donationForm" class="donation-form">
+                    
+                    <div class="form-row">
+                        <div>
+                            <label for="foodType">Type of Food</label>
+                            <input type="text" id="foodType" placeholder="e.g., Cooked Rice, Bread, Fruits" required>
+                        </div>
+                        <div>
+                            <label for="foodQuantity">Quantity/Servings</label>
+                            <input type="text" id="foodQuantity" placeholder="e.g., 5 kg, 30 servings" required>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div>
+                            <label for="expiryTime">Best Before/Collection Deadline</label>
+                            <input type="datetime-local" id="expiryTime" required>
+                        </div>
+                        <div>
+                            <label for="pincode">Your Pickup Pincode</label>
+                            <input type="number" id="pincode" placeholder="e.g., 641001" required>
+                        </div>
+                    </div>
+                    
+                    <label for="pickupAddress">Full Pickup Address</label>
+                    <textarea id="pickupAddress" rows="3" required></textarea>
+
+                    <label for="description">Additional Details (Allergens, Packaging, etc.)</label>
+                    <textarea id="description" rows="2"></textarea>
+                    
+                    <label for="photoFile">Upload Photo (Optional, Max 5MB)</label>
+                    <input type="file" id="photoFile" accept="image/*">
+
+                    <button type="button" class="btn-submit-donation" onclick="searchTrusts()">1. Search Nearby Trusts</button>
+                    
+                    <div id="trustResults">
+                        </div>
+
+                    <button type="submit" class="btn-submit-donation" id="submitDonationBtn" disabled>2. Submit Donation</button>
+                </form>
+            </div>
+
+            <div id="donation-history-module" class="module-section">
+                <h3 class="section-title">Your Donation History</h3>
+                <div id="donation-history-section">
+                    <p>Loading history...</p>
+                </div>
+            </div>
+
+            <div id="profile-module" class="module-section">
+                <h3 class="section-title">My Profile</h3>
+                <div id="profileDetails">
+                    </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        let currentUserId = null;
+        let currentUserName = null;
+        let currentDonorPhone = null;
+        let selectedTrustId = null; 
+        let selectedTrustName = null; 
+        
+        // --- Core Functions ---
+
+        auth.onAuthStateChanged(user => {
+            if (user) {
+                currentUserId = user.uid;
+                loadDonorDetails(currentUserId);
+                
+            } else {
+                window.location.href = 'publiclogin.html';
+            }
+        });
+
+        function logout() {
+            auth.signOut().then(() => {
+                window.location.href = 'index.html';
+            });
+        }
+
+        function showModule(id, el) {
+            document.querySelectorAll('.module-section').forEach(sec => sec.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            
+            document.querySelectorAll('.sidebar .nav-link').forEach(a => a.classList.remove('active'));
+            el.classList.add('active');
+
+            // Load history ONLY when the user clicks the history link
+            if (id === 'donation-history-module') {
+                if (currentUserId) {
+                    loadDonationHistory(currentUserId);
+                } else {
+                    document.getElementById('donation-history-section').innerHTML = '<p style="color:red;">User details not loaded. Please wait or refresh.</p>';
+                }
+            }
+        }
+
+        function showStatus(msg, isError = false) {
+            const box = document.getElementById('status-message');
+            box.textContent = msg;
+            box.style.display = 'block';
+            box.style.background = isError ? '#f8d7da' : '#d4edda';
+            box.style.color = isError ? '#721c24' : '#155724';
+            setTimeout(() => { box.style.display = 'none'; }, 5000);
+        }
+
+        // --- Data Loading Functions ---
+
+        async function loadDonorDetails(userId) {
+            // Fetch donor details
+            const snapshot = await db.ref('publicuser/' + userId).once('value');
+            const data = snapshot.val();
+            
+            if (data) {
+                currentUserName = data.name || 'Donor';
+                currentDonorPhone = data.phone || 'N/A';
+                document.getElementById('donorNameDisplay').textContent = currentUserName;
+                document.getElementById('profileDetails').innerHTML = `
+                    <p><strong>Name:</strong> ${currentUserName}</p>
+                    <p><strong>Email:</strong> ${data.email || 'N/A'}</p>
+                    <p><strong>Phone:</strong> ${currentDonorPhone}</p>
+                    <p><strong>Registered On:</strong> ${new Date(data.createdAt).toLocaleDateString()}</p>
+                `;
+            }
+            // The history is intentionally NOT loaded here to prevent errors before the user clicks the tab.
+        }
+
+        async function searchTrusts() {
+            const pincode = document.getElementById('pincode').value.trim();
+            const resultsDiv = document.getElementById('trustResults');
+            const submitBtn = document.getElementById('submitDonationBtn');
+            resultsDiv.innerHTML = '<p>Searching for nearby trusts...</p>';
+            submitBtn.disabled = true;
+            selectedTrustId = null;
+            selectedTrustName = null;
+
+            if (pincode.length !== 6) {
+                resultsDiv.innerHTML = '<p style="color:red;">Please enter a valid 6-digit pincode.</p>';
+                return;
+            }
+
+            try {
+                const snapshot = await db.ref('trustdetails').once('value');
+                const trusts = snapshot.val();
+                let found = false;
+                let trustHtml = '<h4>Select a Trust for Collection:</h4>';
+
+                if (trusts) {
+                    Object.keys(trusts).forEach(key => {
+                        const trust = trusts[key];
+                        // Check if the trust's pincode array (or string) contains the donor's pincode
+                        const pincodes = Array.isArray(trust.pincodes) ? trust.pincodes : String(trust.pincodes).split(',').map(p => p.trim());
+                        
+                        if (pincodes.includes(pincode)) {
+                            found = true;
+                            trustHtml += `
+                                <div class="trust-item" data-id="${key}" data-name="${trust.trustName}">
+                                    ${trust.trustName} - ${trust.contactPerson}
+                                    <button onclick="selectTrust('${key}', '${trust.trustName}', this)">Select</button>
+                                </div>
+                            `;
+                        }
+                    });
+                }
+
+                if (found) {
+                    resultsDiv.innerHTML = trustHtml;
+                } else {
+                    resultsDiv.innerHTML = '<p style="color:var(--primary-color);">No trusts found serving this pincode. You can still post the donation for general visibility.</p>';
+                    // This enables the submit button if no trusts are found
+                }
+
+                // Enable the submit button after search is complete
+                submitDonationBtn.disabled = false;
+
+            } catch (error) {
+                resultsDiv.innerHTML = `<p style="color:red;">Error searching trusts: ${error.message}</p>`;
+                submitBtn.disabled = false;
+            }
+        }
+
+        function selectTrust(id, name, button) {
+            selectedTrustId = id;
+            selectedTrustName = name;
+            // This enables the submit button when a trust is selected
+            document.getElementById('submitDonationBtn').disabled = false;
+            
+            document.querySelectorAll('.trust-item').forEach(item => {
+                item.style.backgroundColor = '#f9f9f9';
+                item.querySelector('button').textContent = 'Select';
+                item.querySelector('button').style.backgroundColor = 'var(--accent-color)';
+            });
+            
+            button.closest('.trust-item').style.backgroundColor = '#d4edda'; // Highlight selected
+            button.textContent = 'Selected';
+            button.style.backgroundColor = 'var(--primary-color)';
+            showStatus(`Selected ${name} for collection!`, false);
+        }
+
+        async function loadDonationHistory(userId) {
+            const historySection = document.getElementById('donation-history-section');
+            historySection.innerHTML = '<p>Loading your donation records...</p>';
+
+            try {
+                // CORRECT PATH: publicuser/{userId}/donations
+                const snapshot = await db.ref(`publicuser/${userId}/donations`).once('value');
+                const donations = snapshot.val();
+                
+                if (!donations) {
+                    historySection.innerHTML = '<p>You have not posted any donations yet.</p>';
+                    return;
+                }
+
+                let historyHtml = '';
+                // Use Object.keys().reverse() to show newest first
+                Object.keys(donations).reverse().forEach(key => {
+                    const d = donations[key];
+                    
+                    // --- FIX FOR UNDEFINED ERROR: Validate the donation object ---
+                    if (!d || !d.foodType || !d.timestamp) {
+                        console.warn(`Skipping malformed donation record with ID: ${key}`);
+                        historyHtml += `<div class="history-item status-rejected"><p><strong>Donation ID:</strong> ${key}</p><p style="color:red;">Error: Malformed/Incomplete Donation Record found in database.</p></div>`;
+                        return; // Skip this iteration
+                    }
+                    // --- End Fix ---
+
+                    const date = new Date(d.timestamp);
+                    const formattedDate = date.toLocaleString();
+                    const statusClass = `status-${d.status ? d.status.toLowerCase() : 'pending'}`;
+                    const feedbackGiven = d.feedbackRating !== undefined; // Check for Donor Feedback
+                    
+                    historyHtml += `
+                        <div class="history-item ${statusClass}">
+                            <p><strong>Donation ID:</strong> ${key}</p>
+                            <p><strong>Food:</strong> ${d.foodType} (${d.foodQuantity})</p>
+                            <p><strong>Status:</strong> 
+                                <span class="status-badge ${d.status}">${d.status}</span>
+                            </p>
+                            <p><strong>Trust:</strong> ${d.selectedTrustName || 'Not Assigned'}</p>
+                            <p><strong>Posted On:</strong> ${formattedDate}</p>
+                            <p><strong>Pickup:</strong> ${d.pickupAddress}, Pincode: ${d.pincode}</p>
+                            ${d.photoUrl ? `<p><strong>Photo:</strong> <a href="${d.photoUrl}" target="_blank">View Photo</a></p>` : ''}
+                            
+                            ${d.status === 'Collected' ? (feedbackGiven ? 
+                                `<p style="margin-top: 10px; font-weight: 600;">Donor Feedback: ${d.feedbackRating} ⭐ (${d.feedbackComment || 'No comment provided'})</p>` :
+                                `<button onclick="promptForFeedback('${key}')" style="background-color: var(--accent-color); color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; margin-top: 10px; margin-right: 10px;">Give Feedback</button>`
+                            ) : ''}
+                            
+                            ${d.feedback && d.feedback.submittedByTrust ? `
+                                <div style="margin-top: 15px; padding-top: 10px; border-top: 1px dashed #ccc;">
+                                    <p><strong>Official Trust Assessment:</strong></p>
+                                    <p style="margin-left: 15px; margin-bottom: 5px;"><strong>Assessing Trust:</strong> ${d.feedback.submittedByTrust}</p>
+                                    <p style="margin-left: 15px; margin-bottom: 5px;"><strong>Food & Packaging Quality:</strong> ${d.feedback.foodAndPackagingAssessment}</p>
+                                    <p style="margin-left: 15px; margin-bottom: 5px;"><strong>Collection Experience:</strong> ${d.feedback.collectionAndDeliveryExperience}</p>
+                                    <p style="margin-left: 15px;"><strong>Summary:</strong> ${d.feedback.overallSummaryAndRecommendations}</p>
+                                </div>
+                            ` : (d.status === 'Collected' ? '<p style="margin-top: 10px; font-style: italic;">Awaiting official quality assessment from the collecting Trust.</p>' : '')}
+                            <button onclick="generatePdf('${key}')" style="background-color: var(--primary-color); color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; margin-top: 10px;">Download Receipt</button>
+                        </div>
+                    `;
+                });
+                historySection.innerHTML = historyHtml;
+
+            } catch (error) {
+                historySection.innerHTML = `<p style="color:red;">Error loading history: ${error.message}</p>`;
+                console.error("Error loading history:", error);
+            }
+        }
+
+        // --- NEW FEEDBACK FUNCTIONS ---
+
+        function promptForFeedback(donationId) {
+            const rating = prompt("Please rate the collection experience (1 to 5 stars):");
+            if (!rating || isNaN(rating) || rating < 1 || rating > 5) {
+                showStatus("Invalid rating. Please enter a number between 1 and 5.", true);
+                return;
+            }
+            const comment = prompt("Optional: Enter any comments about the collection:");
+
+            if (confirm(`Submit Feedback: ${rating} Stars. Comment: "${comment || 'No comment'}"?`)) {
+                submitDonorFeedback(donationId, parseInt(rating), comment || '');
+            }
+        }
+
+        async function submitDonorFeedback(donationId, rating, comment) {
+            showStatus("Submitting feedback...");
+            const feedbackData = {
+                feedbackRating: rating,
+                feedbackComment: comment,
+                feedbackTimestamp: firebase.database.ServerValue.TIMESTAMP
+            };
+
+            try {
+                // Update the donation record in the publicuser path
+                await db.ref(`publicuser/${currentUserId}/donations/${donationId}`).update(feedbackData);
+                
+                showStatus("Feedback successfully submitted!");
+                loadDonationHistory(currentUserId); // Reload history to update status/display
+            } catch (error) {
+                showStatus(`Error submitting feedback: ${error.message}`, true);
+                console.error("Firebase feedback write failed:", error);
+            }
+        }
+        
+        // --- End NEW FEEDBACK FUNCTIONS ---
+
+
+        async function generatePdf(donationId) {
+            // Correct Path: publicuser/{userId}/donations/{donationId}
+            const donationSnapshot = await db.ref(`publicuser/${currentUserId}/donations/${donationId}`).once('value');
+            const donation = donationSnapshot.val();
+
+            if (!donation) {
+                alert("Donation record not found.");
+                return;
+            }
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            let y = 10;
+            const lineHeight = 7;
+
+            doc.setFontSize(18);
+            doc.text("Donation Receipt", 105, y, null, null, "center");
+            y += lineHeight * 2;
+
+            doc.setFontSize(12);
+            doc.text(`Donation ID: ${donationId}`, 20, y); y += lineHeight;
+            doc.text(`Date: ${new Date(donation.timestamp).toLocaleDateString()}`, 20, y); y += lineHeight * 2;
+
+            doc.setFontSize(14);
+            doc.text("Donor Information", 20, y); y += lineHeight;
+            doc.setFontSize(12);
+            doc.text(`Name: ${donation.donorName || 'N/A'}`, 20, y); y += lineHeight;
+            doc.text(`Phone: ${donation.donorPhone || 'N/A'}`, 20, y); y += lineHeight * 2;
+
+            doc.setFontSize(14);
+            doc.text("Donation Details", 20, y); y += lineHeight;
+            doc.setFontSize(12);
+            doc.text(`Food Type: ${donation.foodType}`, 20, y); y += lineHeight;
+            doc.text(`Quantity: ${donation.foodQuantity}`, 20, y); y += lineHeight;
+            doc.text(`Status: ${donation.status}`, 20, y); y += lineHeight;
+            doc.text(`Pickup Address: ${donation.pickupAddress}`, 20, y); y += lineHeight;
+            doc.text(`Pincode: ${donation.pincode}`, 20, y); y += lineHeight * 2;
+
+            if (donation.selectedTrustName) {
+                doc.setFontSize(14);
+                doc.text("Assigned Trust", 20, y); y += lineHeight;
+                doc.setFontSize(12);
+                doc.text(`Trust Name: ${donation.selectedTrustName}`, 20, y); y += lineHeight;
+            }
+            
+            // Include Donor Feedback in PDF if available
+            if (donation.feedbackRating) {
+                doc.setFontSize(14);
+                doc.text("Donor Feedback", 20, y); y += lineHeight;
+                doc.setFontSize(12);
+                doc.text(`Rating: ${donation.feedbackRating} Stars`, 20, y); y += lineHeight;
+                doc.text(`Comment: ${donation.feedbackComment || 'None'}`, 20, y); y += lineHeight * 2;
+            }
+
+            // Trust Assessment in PDF (NEW)
+            if (donation.feedback && donation.feedback.submittedByTrust) {
+                doc.setFontSize(14);
+                doc.text("Official Trust Assessment", 20, y); y += lineHeight;
+                doc.setFontSize(12);
+                doc.text(`Assessing Trust: ${donation.feedback.submittedByTrust}`, 20, y); y += lineHeight;
+                doc.text(`Food Quality: ${donation.feedback.foodAndPackagingAssessment}`, 20, y); y += lineHeight;
+                doc.text(`Collection Experience: ${donation.feedback.collectionAndDeliveryExperience}`, 20, y); y += lineHeight;
+                doc.text(`Summary: ${donation.feedback.overallSummaryAndRecommendations}`, 20, y); y += lineHeight * 2;
+            }
+            // End Trust Assessment in PDF (NEW)
+            
+            doc.save(`Donation_Receipt_${donationId}.pdf`);
+        }
+        
+        // --- Form Submission ---
+
+        document.getElementById('donationForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            // Button is disabled immediately upon click to prevent double submission
+            document.getElementById('submitDonationBtn').disabled = true;
+
+            const form = e.target;
+            const data = {
+                donorId: currentUserId,
+                donorName: currentUserName,
+                donorPhone: currentDonorPhone,
+                foodType: form.foodType.value.trim(),
+                foodQuantity: form.foodQuantity.value.trim(),
+                expiryTime: form.expiryTime.value,
+                pincode: form.pincode.value.trim(),
+                pickupAddress: form.pickupAddress.value.trim(),
+                description: form.description.value.trim(),
+                selectedTrustId: selectedTrustId,
+                selectedTrustName: selectedTrustName,
+                status: 'Pending', // Initial status
+                timestamp: firebase.database.ServerValue.TIMESTAMP
+            };
+
+            const photoFile = document.getElementById('photoFile').files[0];
+            
+            // Function to handle the final database push
+            const pushToDatabase = (photoUrl = null) => {
+                if (photoUrl) {
+                    data.photoUrl = photoUrl;
+                }
+                
+                // CORRECT WRITE PATH: publicuser/{userId}/donations
+                db.ref(`publicuser/${currentUserId}/donations`).push(data) 
+                    .then(() => {
+                        showStatus("Donation successfully posted!");
+                        form.reset();
+                        selectedTrustId = null;
+                        selectedTrustName = null;
+                        document.getElementById('trustResults').innerHTML = '';
+                        
+                        // If the user is on the history tab, reload it
+                        const historyModule = document.getElementById('donation-history-module');
+                        if (historyModule.classList.contains('active')) {
+                            loadDonationHistory(currentUserId); 
+                        }
+                        
+                        // Re-enable button after successful submission
+                        document.getElementById('submitDonationBtn').disabled = false;
+                    })
+                    .catch((error) => {
+                        // This error means the Firebase Security Rules are likely blocking the write.
+                        showStatus(`Error: Failed to submit donation. Please ensure secure Firebase rules are published.`, true);
+                        document.getElementById('submitDonationBtn').disabled = false;
+                        console.error("Firebase write failed:", error);
+                    });
+            };
+
+            if (photoFile) {
+                if (photoFile.size > 5 * 1024 * 1024) {
+                    showStatus("Photo file is too large (Max 5MB). Please choose a smaller file or proceed without.", true);
+                    document.getElementById('submitDonationBtn').disabled = false;
+                    return;
+                }
+                
+                const storageRef = storage.ref(`donation_photos/${currentUserId}/${Date.now()}_${photoFile.name}`);
+                storageRef.put(photoFile).then((snapshot) => {
+                    snapshot.ref.getDownloadURL().then((downloadURL) => {
+                        pushToDatabase(downloadURL);
+                    });
+                }).catch((error) => {
+                    showStatus(`Error uploading photo: ${error.message}`, true);
+                    pushToDatabase(); // Push data without photo URL if photo upload fails
+                });
+            } else {
+                pushToDatabase();
+            }
+        });
+    </script>
+
+</body>
+</html>

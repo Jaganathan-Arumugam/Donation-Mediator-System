@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trust Dashboard - Management Portal</title>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.0/dist/chart.min.js"></script>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #0056b3; /* Dark Blue for Trust Dashboard */
+            --primary-dark: #004080;
+            --accent-color: #28a745; /* Green for success */
+            --danger-color: #dc3545; /* Red for danger/reject */
+            --light-bg: #f8f9fa;
+            --sidebar-bg: #ffffff;
+            --text-color: #343a0;
+            --secondary-text: #6c757d;
+            --info-color: #17a2b8; /* A shade of blue/cyan for info buttons */
+        }
+        body {
+            font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--light-bg);
+            margin: 0;
+        }
+        .navbar {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 15px 50px; background: #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+        .logo { font-size: 24px; font-weight: bold; color: var(--primary-color); }
+        .logout-btn { 
+            border: 1px solid var(--primary-color); 
+            background: none; 
+            color: var(--primary-color); 
+            padding: 8px 12px; 
+            border-radius: 4px; 
+            cursor: pointer; 
+            font-weight: 600; 
+        }
+        .logout-btn:hover { background: var(--primary-color); color: #fff; }
+
+        .dashboard-container {
+            display: grid;
+            grid-template-columns: 250px 1fr;
+            gap: 30px;
+            max-width: 1400px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+
+        .sidebar {
+            background: var(--sidebar-bg);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            height: fit-content;
+        }
+
+        .sidebar h3 {
+            color: var(--primary-color);
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+        }
+
+        .sidebar .nav-link {
+            display: flex; align-items: center;
+            padding: 12px 15px; margin-bottom: 5px;
+            cursor: pointer; color: var(--text-color);
+            border-radius: 4px;
+            transition: background-color 0.3s;
+        }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active {
+            background-color: #e6f0ff; /* Light blue background */
+            color: var(--primary-color);
+            font-weight: 600;
+        }
+        .sidebar .material-icons { margin-right: 10px; font-size: 20px; }
+
+        .main-content {
+            background: var(--sidebar-bg);
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,40,0,0.1);
+        }
+
+        .section-title {
+            font-size: 1.8em;
+            color: var(--primary-color);
+            border-left: 4px solid var(--accent-color);
+            padding-left: 10px;
+            margin-bottom: 30px;
+        }
+        .module-section { display: none; }
+        .module-section.active { display: block; }
+
+        /* Trust Card / Donation Card Styles */
+        .trust-card {
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 6px;
+            border-left: 5px solid var(--primary-color);
+            background: var(--light-bg);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        }
+        .trust-card h4 {
+            color: var(--primary-color);
+            margin-top: 0;
+            margin-bottom: 10px;
+            border-bottom: 1px dashed #ddd;
+            padding-bottom: 5px;
+        }
+        .trust-card p {
+            margin: 5px 0;
+            font-size: 0.95em;
+        }
+        .trust-card strong {
+            color: var(--text-color);
+        }
+
+        .btn-approve, .btn-reject {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background-color 0.3s;
+        }
+        .btn-approve {
+            background: var(--accent-color);
+            color: white;
+        }
+        .btn-approve:hover { background: #1e7e34; }
+        .btn-reject {
+            background: var(--danger-color);
+            color: white;
+        }
+        .btn-reject:hover { background: #bd2130; }
+
+        /* Modal Styles */
+        .modal {
+            display: none; position: fixed; z-index: 1000; left: 0; top: 0;
+            width: 100%; height: 100%; overflow: auto;
+            background-color: rgba(0,0,0,0.6); /* Darker overlay */
+            align-items: center; justify-content: center;
+        }
+        .modal-content {
+            background-color: #fefefe; margin: auto; padding: 20px;
+            border: none; width: 80%; max-width: 800px; /* Increased max width for more text area space */
+            border-radius: 12px; position: relative;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+        .close-btn {
+            color: #aaa; position: absolute; top: 10px; right: 20px; font-size: 30px; font-weight: bold;
+            cursor: pointer;
+        }
+        .close-btn:hover, .close-btn:focus { color: var(--danger-color); }
+        
+        /* Form Input Styles (General & Feedback Specific) */
+        #addTrustForm input, 
+        #feedbackForm input:not([type="hidden"]), 
+        #feedbackForm textarea {
+            width: 100%; padding: 12px; margin-bottom: 15px;
+            border: 1px solid #ccc; border-radius: 6px;
+            transition: border-color 0.3s, box-shadow 0.3s;
+            font-size: 1em;
+        }
+        #feedbackForm input:focus, #feedbackForm textarea:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 2px rgba(0, 86, 179, 0.2);
+            outline: none;
+        }
+        
+        #addTrustForm button, 
+        #feedbackForm button {
+            background: var(--primary-color); color: white; padding: 12px 20px;
+            border: none; border-radius: 6px; cursor: pointer; font-weight: 600;
+            margin-top: 10px; width: 100%;
+            transition: background-color 0.3s;
+        }
+        #feedbackForm button:hover {
+            background: var(--primary-dark);
+        }
+
+        /* Formal Feedback Modal Specific Styles */
+        #feedbackModal .modal-content h4 {
+            color: var(--primary-dark);
+            font-size: 1.8em;
+            margin-top: 0;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #0b0a0a;
+            margin-bottom: 20px;
+        }
+        #feedbackModal label {
+            display: block; 
+            margin-top: 10px; 
+            font-weight: 700; 
+            color: var(--text-color);
+            margin-bottom: 5px;
+        }
+
+        /* Visualization Layout */
+        #visualizationContent {
+            display: flex; 
+            flex-direction: column; 
+            gap: 30px; 
+            padding: 10px;
+        }
+        .chart-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-around;
+            gap: 20px;
+        }
+        .feedback-summary {
+            background: #e6f0ff; 
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid var(--primary-color);
+            text-align: center;
+        }
+        .feedback-summary h4 {
+            color: var(--primary-dark);
+            margin-top: 0;
+            /* Ensure the heading and inline IDs flow correctly */
+            display: flex; 
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .feedback-summary .rating-value {
+            font-size: 3em;
+            font-weight: 700;
+            color: var(--accent-color);
+            display: block;
+            margin: 5px 0 10px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <header class="navbar">
+        <div class="logo">Trust Management Portal</div>
+        <nav>
+            <button onclick="logout()" class="logout-btn">Logout</button>
+        </nav>
+    </header>
+
+    <div class="dashboard-container">
+        <div class="sidebar">
+            <h3>Dashboard</h3>
+            
+            <a class="nav-link active" onclick="showModule('donation-module', this)">
+                <span class="material-icons">food_bank</span> Donations Received
+            </a>
+
+            <a class="nav-link" onclick="showModule('manage-trusts-module', this)">
+                <span class="material-icons">group_add</span> Manage Trusts
+            </a>
+            
+            <a class="nav-link" onclick="showModule('reports-module', this)">
+                <span class="material-icons">insights</span> Reports & Analytics
+            </a>
+
+            <a class="nav-link" onclick="showModule('feedback-module', this)">
+                <span class="material-icons">rate_review</span> Feedback Submissions
+            </a>
+            
+        </div>
+
+        <div class="main-content">
+            <div id="status-message"></div>
+
+            <div id="donation-module" class="module-section active">
+                <h3 class="section-title">Donations Received Details (Pending/In-Progress)</h3>
+                <div id="donationDetailsContent">
+                    <p>Loading pending donation data...</p>
+                </div>
+                
+                </div>
+
+            <div id="manage-trusts-module" class="module-section">
+                <h3 class="section-title">Manage Registered Trusts</h3>
+                
+                <button onclick="openAddTrustModal()" class="btn-approve" style="margin-bottom: 20px;">
+                    <span class="material-icons" style="font-size: 16px; vertical-align: middle;">add</span> Add New Trust
+                </button>
+
+                <div id="trustDetailsContent">
+                    <p>Loading trust details...</p>
+                </div>
+
+                <div style="margin-top: 40px; border-top: 1px solid #eee; padding-top: 20px;">
+                    <button onclick="toggleAcceptedHistory()" class="btn-approve" id="toggleHistoryBtn" style="background: var(--primary-color); margin-bottom: 20px;">
+                        <span class="material-icons" style="font-size: 16px; vertical-align: middle;">history</span> View Accepted Donation History
+                    </button>
+                    <div id="acceptedDonationHistoryContainer" style="display: none;">
+                        <h4 style="color: var(--primary-color); border-bottom: 1px dashed #ddd; padding-bottom: 5px;">Collection History (Completed)</h4>
+                        
+                        <div style="margin-bottom: 20px; padding: 15px; background: #fff3cd; border: 1px solid #ffeeba; border-radius: 4px;">
+                            <p style="margin: 0; font-weight: 600;">Data Filter Status: Currently displaying all collected donations. Filter the list below by typing in the box:</p>
+                            <input type="text" id="historyFilter" placeholder="Filter by Donor Name, Pincode, or ID..." 
+                                style="width: 100%; padding: 8px; margin-top: 10px; border: 1px solid #ccc; border-radius: 4px;"
+                                onkeyup="filterAcceptedHistory(this.value)">
+                        </div>
+                        
+                        <div id="historyList">
+                            <p>Loading accepted donation history...</p>
+                        </div>
+                    </div>
+                </div>
+                </div>
+
+            <div id="reports-module" class="module-section">
+                <h3 class="section-title">Donation Reports & Analytics</h3>
+                <div id="visualizationContent">
+                    <p>Preparing charts and reports...</p>
+                </div>
+            </div>
+            
+            <div id="feedback-module" class="module-section">
+                <h3 class="section-title">Pending Feedback Submissions</h3>
+                <div id="feedbackSubmissionsContent">
+                    <p>Loading donations requiring feedback...</p>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <div id="addTrustModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeAddTrustModal()">&times;</span>
+            <h4>Add New Trust</h4>
+            <form id="addTrustForm" onsubmit="submitTrust(event)">
+                <input type="text" id="trustName" placeholder="Trust Name" required>
+                <input type="text" id="registrationNumber" placeholder="Registration Number" required>
+                <input type="date" id="establishmentDate" placeholder="Establishment Date" required>
+                <input type="text" id="contactPerson" placeholder="Contact Person" required>
+                <input type="email" id="email" placeholder="Email" required>
+                <input type="tel" id="phone" placeholder="Phone" required>
+                <input type="text" id="address" placeholder="Address" required>
+                <input type="text" id="pincodes" placeholder="Pincodes Covered (comma separated, e.g., 641001, 641002)" required>
+                <input type="url" id="trustImageUrl" placeholder="Trust Logo/Image URL (e.g., https://example.com/logo.png)">
+                <input type="url" id="officialUrl" placeholder="Official Website URL (e.g., https://example.org)" required>
+                <button type="submit">Register Trust</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="feedbackModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeFeedbackModal()">&times;</span>
+            <h4>Official Donation Quality Assessment Report</h4>
+            
+            <form id="feedbackForm" onsubmit="submitFeedback(event)">
+                <input type="hidden" id="feedbackDonorId">
+                <input type="hidden" id="feedbackDonationId">
+                <input type="hidden" id="feedbackApprovedRecordKey">
+                
+                <div id="feedbackInfoDisplay" style="margin-bottom: 20px; padding: 15px; background: #f1f7fe; border-radius: 4px; border-left: 4px solid var(--primary-color);">
+                    <p><strong>Trust Details:</strong> <span id="feedbackTrustNameDisplay" style="font-weight: 600; color: var(--primary-dark);"></span> (ID: <span id="feedbackTrustIdDisplay"></span>)</p>
+                    <p><strong>Donor Info:</strong> <span id="feedbackDonorName"></span> | Contact: <span id="feedbackDonorPhone"></span></p>
+                    <p><strong>Donation Info:</strong> ID: <span id="feedbackDonationIDDisplay"></span> | Type: <span id="feedbackFoodType"></span></p> 
+                </div>
+
+                <label for="qualityAssessment">Food & Packaging Quality (Detailed Notes for Donor)</label>
+                <textarea id="qualityAssessment" rows="4" required placeholder="E.g., Food temperature, packaging integrity, quantity check."></textarea>
+                
+                <label for="deliveryExperience">Collection & Delivery Experience</label>
+                <textarea id="deliveryExperience" rows="3" required placeholder="E.g., Ease of pickup, time taken, donor cooperation."></textarea>
+
+                <label for="overallFeedback">Overall Summary & Recommendations</label>
+                <textarea id="overallFeedback" rows="3" required placeholder="E.g., Recommend for future donations, any issues faced."></textarea>
+                
+                <button type="submit">
+                    <span class="material-icons" style="font-size: 18px; vertical-align: middle; margin-right: 5px;">send</span> Submit Official Quality Assessment 
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyDa5e0YMR_fHMVRphg-xy04ijCxsKjzfO8",
+            authDomain: "donor-1fc2a.firebaseapp.com",
+            databaseURL: "https://donor-1fc2a-default-rtdb.firebaseio.com",
+            projectId: "donor-1fc2a",
+            storageBucket: "donor-1fc2a.firebasestorage.app",
+            messagingSenderId: "781236410191",
+            appId: "1:781236410191:web:5314890051b579d156d73a"
+        };
+        
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        const auth = firebase.auth();
+        
+        // Use window variables for global access after load
+        window.currentTrustName = "Loading...";
+        window.currentTrustId = null;
+        window.fullDonationHistory = []; // Global variable to store full history for filtering
+
+        // Utility function to safely get a substring, preventing 'undefined (reading substring)' error
+        const safeSubstring = (text, maxLength = 50) => {
+            const defaultText = 'N/A - Report Missing';
+            // Check if text is null, undefined, or empty string
+            if (!text || typeof text !== 'string') return defaultText;
+            return text.length > maxLength ? text.substring(0, maxLength).trim() + '...' : text;
+        };
+
+        // Authentication listener and initial data load
+        auth.onAuthStateChanged(user => {
+            if (!user) {
+                window.location.href = 'trustlogin.html';
+            } else {
+                window.currentTrustId = user.uid;
+                db.ref('trustusers/' + user.uid).once('value').then(snapshot => {
+                    if(snapshot.exists()){
+                        window.currentTrustName = snapshot.val().trustName || 'Trust User';
+                    }
+                }).finally(() => {
+                    loadTrustDetails();
+                    loadDonationDetails(); // Load pending/in-progress
+                    loadAcceptedDonationHistory(); // Pre-load history data
+                });
+            }
+        });
+
+        function logout(){
+            auth.signOut().then(() => {
+                window.location.href = 'index.html';
+            });
+        }
+
+        function showModule(id, el) {
+            document.querySelectorAll('.module-section').forEach(sec => sec.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            document.querySelectorAll('.sidebar .nav-link').forEach(a => a.classList.remove('active'));
+            el.classList.add('active');
+            
+            if (id === 'reports-module') {
+                loadReports();
+            } else if (id === 'feedback-module') {
+                loadFeedbackSubmissions();
+            }
+        }
+        
+        function showStatus(msg, isError = false) {
+            const box = document.getElementById('status-message');
+            box.textContent = msg;
+            box.style.display = 'block';
+            box.style.background = isError ? '#f8d7da' : '#d4edda';
+            box.style.color = isError ? '#721c24' : '#155724';
+            box.style.border = isError ? '1px solid #f5c6cb' : '1px solid #c3e6cb';
+            box.style.padding = '10px';
+            box.style.borderRadius = '4px';
+            box.style.marginBottom = '20px';
+            setTimeout(() => {
+                box.style.display = 'none';
+            }, 5000);
+        }
+
+        // --- Donation Management Functions (Pending/In-Progress) ---
+
+        async function loadDonationDetails() {
+            const container = document.getElementById('donationDetailsContent');
+            container.innerHTML = '<p>Fetching pending donation requests...</p>';
+            
+            try {
+                // Fetch all public user data to find pending donations
+                const snapshot = await db.ref('publicuser').once('value');
+                const publicUsers = snapshot.val() || {};
+                
+                let combinedDonations = [];
+                Object.keys(publicUsers).forEach(donorId => {
+                    const donor = publicUsers[donorId];
+                    if (donor.donations) {
+                        Object.keys(donor.donations).forEach(donationId => {
+                            const d = donor.donations[donationId];
+                            // Only show donations that are Pending or Approved (before collection)
+                            if (d.status === 'Pending' || (d.status === 'Approved' && d.collectionStatus !== 'Collected')) {
+                                combinedDonations.push({ ...d, donationKey: donationId, donorId: donorId });
+                            }
+                        });
+                    }
+                });
+
+                combinedDonations.sort((a, b) => b.timestamp - a.timestamp); // Sort by newest first
+                
+                if (combinedDonations.length === 0){
+                    container.innerHTML='<p>No food donation requests are currently pending review or collection.</p>';
+                    return;
+                }
+
+                let htmlContent = '';
+                combinedDonations.forEach(d=>{
+                    const date = new Date(d.timestamp);
+                    const formattedDate = date.toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+                    let borderColor = '';
+                    let statusColor = '';
+                    let statusDisplay = d.status || 'N/A';
+                    let actionsHtml = '';
+
+                    if (d.status === 'Pending') {
+                        borderColor = '#ffc107'; // Amber/Yellow
+                        statusColor = '#856404';
+                        actionsHtml = `
+                            <div style="margin-top: 15px; display: flex; gap: 10px;">
+                                <button class="btn-approve" onclick="approveAndCopyDonation('${d.donorId}', '${d.donationKey}', 'Approved')">Approve (Create New Record)</button>
+                                <button class="btn-reject" onclick="processApproval('${d.donorId}', '${d.donationKey}', 'Rejected')">Reject</button>
+                            </div>
+                        `;
+                    } else if (d.status === 'Approved') {
+                        borderColor = 'var(--accent-color)'; // Green
+                        statusColor = 'var(--accent-color)';
+                        statusDisplay = `Approved (New ID: ${d.approvedRecordKey || 'N/A'})`;
+                        
+                        // Approved, but not collected yet (checked at the beginning of the function too)
+                        if (d.collectionStatus !== 'Collected') {
+                            actionsHtml = `<p style="margin-top: 15px; color: var(--secondary-text); font-size: 0.9em;">(Collection ID: ${d.approvedRecordKey})</p>`;
+                        } else {
+                            // This case should not be reached due to filtering logic, but as a fallback:
+                            actionsHtml = `<p style="color:var(--accent-color); font-weight:600; margin-top: 10px;">Collected by Volunteer.</p>`;
+                        }
+                    } else if (d.status === 'Rejected') {
+                        borderColor = 'var(--danger-color)'; // Red
+                        statusColor = 'var(--danger-color)';
+                        actionsHtml = `<p style="color:var(--danger-color); font-weight:600; margin-top: 10px;">Rejected by ${d.processedByTrustName || 'Trust'}.</p>`;
+                    }
+
+                    htmlContent+=`
+                        <div class="trust-card" style="border-left-color: ${borderColor};">
+                            <h4>Donation ID: ${d.donationKey} <span style="float: right; color: ${statusColor}; font-weight: bold; font-size: 0.9em;">${statusDisplay}</span> </h4>
+                            <p><strong>Donor Name:</strong> ${d.donorName || 'Anonymous'} | <strong>Contact:</strong> ${d.donorPhone || 'N/A'}</p>
+                            <p><strong>Address:</strong> ${d.pickupAddress}, PIN: ${d.pincode}</p>
+                            
+                            <p><strong>Food Type:</strong> ${d.foodType} (${d.foodQuantity}) | <strong>Expiry Date/Time:</strong> ${d.expiryTime}</p>
+                            
+                            <p><strong>Description:</strong> ${d.description || 'N/A'}</p>
+                            ${d.photoUrl ? `<p><strong>Photo:</strong> <a href="${d.photoUrl}" target="_blank">View Photo</a></p>` : ''}
+                            <p style="font-size: 0.85em; color: var(--secondary-text);">Received: ${formattedDate}</p>
+                            ${actionsHtml}
+                        </div>
+                    `;
+                });
+
+                container.innerHTML = htmlContent;
+
+            } catch(err) {
+                container.innerHTML = `<p style="color:var(--danger-color);">Error loading donations: ${err.message}</p>`;
+                console.error("Error loading donations:", err);
+            }
+        }
+        
+        // Function to Approve donation status and copy to new record
+        async function approveAndCopyDonation(donorId, donationId, finalStatus) {
+            if (!window.currentTrustId) {
+                showStatus('Error: Trust details not loaded. Please log in again.', true);
+                return;
+            }
+            if (finalStatus !== 'Approved') {
+                processApproval(donorId, donationId, finalStatus);
+                return;
+            }
+
+            showStatus(`Processing approval for ${donationId}...`);
+            const originalPath = `publicuser/${donorId}/donations/${donationId}`;
+            let originalDonation;
+
+            try{
+                const snapshot = await db.ref(originalPath).once('value');
+                if (!snapshot.exists()) {
+                    showStatus(`Error: Original donation ${donationId} not found.`, true);
+                    return;
+                }
+                originalDonation = snapshot.val();
+            } catch(err) {
+                showStatus(`Error fetching original donation data: ${err.message}`, true);
+                return;
+            }
+
+            // 1. Create new approved record in the dedicated path
+            const newApprovedRecord = {
+                ...originalDonation,
+                originalDonorId: donorId,
+                originalDonationKey: donationId,
+                status: finalStatus,
+                // FIX: Added robust fallbacks to prevent 'undefined' error during write
+                processedByTrustId: window.currentTrustId || 'N/A', 
+                processedByTrustName: window.currentTrustName || 'N/A', 
+                approvedTimestamp: firebase.database.ServerValue.TIMESTAMP
+            };
+
+            try{
+                const newRef = await db.ref('approvedDonations').push(newApprovedRecord);
+                const newRecordKey = newRef.key;
+
+                // 2. Update status and key in the original donation path
+                await db.ref(`${originalPath}/status`).set(finalStatus);
+                await db.ref(`${originalPath}/approvedRecordKey`).set(newRecordKey);
+                await db.ref(`${originalPath}/lastUpdated`).set(firebase.database.ServerValue.TIMESTAMP);
+
+                showStatus(`Donation ${donationId} successfully APPROVED and copied to new record: ${newRecordKey}!`, false);
+                loadDonationDetails(); // Reload pending
+                loadAcceptedDonationHistory(); // Re-load history data
+            }catch(err){
+                showStatus(`Error processing approval for ${donationId}. CHECK FIREBASE RULES: ${err.message}`, true);
+                console.error("Approval failed, check rules:", err);
+            }
+        }
+
+        // Function to Reject donation status
+        async function processApproval(donorId, donationId, finalStatus) {
+            if (!window.currentTrustId) {
+                showStatus('Error: Trust details not loaded. Please log in again.', true);
+                return;
+            }
+            if (!confirm(`Confirm change status of donation ${donationId} to ${finalStatus}?`)) {
+                return;
+            }
+            
+            showStatus(`Processing status change for ${donationId}...`);
+            
+            const originalPath = `publicuser/${donorId}/donations/${donationId}`;
+
+            try {
+                // Only update status and metadata in the original record
+                await db.ref(originalPath).update({
+                    status: finalStatus,
+                    // FIX: Added robust fallbacks to prevent 'undefined' error during write
+                    processedByTrustId: window.currentTrustId || 'N/A', 
+                    processedByTrustName: window.currentTrustName || 'N/A', 
+                    lastUpdated: firebase.database.ServerValue.TIMESTAMP
+                });
+
+                showStatus(`Donation ${donationId} successfully marked as ${finalStatus}!`, false);
+                loadDonationDetails(); // Reload pending
+            } catch (error) {
+                showStatus(`Error changing status for ${donationId}: ${error.message}`, true);
+                console.error("Status change failed, check rules:", error);
+            }
+        }
+
+        // --- Accepted Donation History Functions (New) ---
+
+        // Function to toggle the visibility of the history container
+        function toggleAcceptedHistory() {
+            const container = document.getElementById('acceptedDonationHistoryContainer');
+            const button = document.getElementById('toggleHistoryBtn');
+            const historyListDiv = document.getElementById('historyList');
+
+            if (container.style.display === 'none' || container.style.display === '') {
+                container.style.display = 'block';
+                button.innerHTML = '<span class="material-icons" style="font-size: 16px; vertical-align: middle;">visibility_off</span> Hide Accepted Donation History';
+                
+                // If data hasn't been fetched (or explicitly cleared), fetch it now
+                if (window.fullDonationHistory.length === 0 || historyListDiv.innerHTML.includes('Fetching collected')) {
+                    loadAcceptedDonationHistory(true); 
+                } else {
+                    // Data is already loaded, just display it with current filter state
+                    // We re-display the entire unfiltered data by default when toggling open
+                    document.getElementById('historyFilter').value = ''; 
+                    displayDonationHistory(window.fullDonationHistory);
+                }
+            } else {
+                container.style.display = 'none';
+                button.innerHTML = '<span class="material-icons" style="font-size: 16px; vertical-align: middle;">history</span> View Accepted Donation History';
+            }
+        }
+
+        async function loadAcceptedDonationHistory(forceReload = false) {
+            const historyListDiv = document.getElementById('historyList');
+            
+            if (!forceReload && window.fullDonationHistory.length > 0) {
+                 // Already pre-loaded and not forced to reload, just display
+                 displayDonationHistory(window.fullDonationHistory);
+                 return;
+            }
+            
+            historyListDiv.innerHTML = '<p>Fetching collected donation history...</p>';
+            // document.getElementById('historyFilter').value = ''; // Filter cleared in toggle
+
+            try {
+                // Firebase filtering for 'Collected' status (database filter)
+                const snapshot = await db.ref('approvedDonations')
+                    .orderByChild('collectionStatus')
+                    .equalTo('Collected')
+                    .once('value');
+                
+                let acceptedDonations = [];
+                snapshot.forEach(childSnapshot => {
+                    const d = childSnapshot.val();
+                    const key = childSnapshot.key;
+                    // Filter: only items collected by a volunteer
+                    if (d.collectionStatus === 'Collected') {
+                        acceptedDonations.push({ ...d, approvedRecordKey: key });
+                    }
+                });
+
+                // Store and sort by newest first (collectionTimestamp if available, otherwise approvedTimestamp)
+                window.fullDonationHistory = acceptedDonations.sort((a, b) => (b.collectionTimestamp || b.approvedTimestamp) - (a.collectionTimestamp || a.approvedTimestamp)); 
+                
+                if (window.fullDonationHistory.length === 0){
+                    historyListDiv.innerHTML='<p style="color:var(--secondary-text); font-weight:600;">No collections have been completed yet.</p>';
+                    return;
+                }
+
+                displayDonationHistory(window.fullDonationHistory);
+
+            } catch(err) {
+                historyListDiv.innerHTML = `<p style="color:var(--danger-color);">Error loading accepted history: ${err.message}</p>`;
+                console.error("Error loading accepted history:", err);
+            }
+        }
+
+        function displayDonationHistory(donations) {
+            const historyListDiv = document.getElementById('historyList');
+            if (donations.length === 0) {
+                 historyListDiv.innerHTML = '<p style="color:var(--secondary-text); font-weight:600;">No donations match the current filter criteria.</p>';
+                 return;
+            }
+            
+            let htmlContent = '<div>';
+            donations.forEach(d => {
+                const collectionDate = new Date(d.collectionTimestamp || d.approvedTimestamp);
+                const formattedDate = collectionDate.toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+                
+                htmlContent += `
+                    <div class="trust-card" style="border-left-color: var(--accent-color); background: #f0fff4;">
+                        <h4>Collection ID: ${d.approvedRecordKey} <span style="float: right; color: var(--accent-color); font-weight: bold; font-size: 0.9em;">COMPLETED</span></h4>
+                        <p><strong>Donor:</strong> ${d.donorName || 'N/A'} | <strong>Food:</strong> ${d.foodType} (${d.foodQuantity})</p>
+                        <p><strong>Address:</strong> ${safeSubstring(d.pickupAddress, 60)} | <strong>PIN:</strong> ${d.pincode}</p>
+                        <p><strong>Collected By:</strong> ${d.collectedBy || 'N/A'}</p>
+                        ${d.feedbackSent ? '<p style="color: var(--primary-dark); margin-top: 5px;">&#10003; Assessment Completed</p>' : '<p style="color: var(--danger-color); margin-top: 5px;">&#x2717; Pending Assessment</p>'}
+                        <p style="font-size: 0.85em; color: var(--secondary-text);">Collection Date: ${formattedDate}</p>
+                    </div>
+                `;
+            });
+            htmlContent += '</div>';
+            historyListDiv.innerHTML = htmlContent;
+        }
+
+        // Client-side filtering function
+        function filterAcceptedHistory(filterText) {
+            const query = filterText.toLowerCase().trim();
+            if (!window.fullDonationHistory) return;
+
+            const filtered = window.fullDonationHistory.filter(d => {
+                return (d.donorName && d.donorName.toLowerCase().includes(query)) ||
+                       (d.pincode && String(d.pincode).includes(query)) ||
+                       (d.approvedRecordKey && d.approvedRecordKey.toLowerCase().includes(query));
+            });
+
+            displayDonationHistory(filtered);
+        }
+
+        // --- Trust Management Functions ---
+
+        async function loadTrustDetails(){
+            const container = document.getElementById('trustDetailsContent');
+            container.innerHTML = '<p>Fetching registered trust details...</p>';
+            try{
+                const snapshot = await db.ref('trustdetails').once('value');
+                const trusts = snapshot.val();
+
+                if (!trusts) {
+                    container.innerHTML = '<p>No trusts registered yet.</p>';
+                    return;
+                }
+
+                let htmlContent = '<div>';
+                Object.keys(trusts).forEach(key => {
+                    const t = trusts[key];
+                    htmlContent += `
+                        <div class="trust-card" style="border-left-color: var(--primary-color);">
+                            <h4>${t.trustName} - ${t.registrationNumber}</h4>
+                            <p><strong>Contact:</strong> ${t.contactPerson} (${t.phone})</p>
+                            <p><strong>Email:</strong> ${t.email}</p>
+                            <p><strong>Address:</strong> ${t.address}</p>
+                            <p><strong>Pincodes Covered:</strong> ${t.pincodes}</p>
+                            ${t.officialUrl ? `<p><strong>Website:</strong> <a href="${t.officialUrl}" target="_blank">${t.officialUrl}</a></p>` : ''}
+                            ${t.trustImageUrl ? `<div style="margin-top: 10px;"><img src="${t.trustImageUrl}" alt="Trust Logo" style="max-height: 50px; max-width: 100px; border-radius: 4px;"></div>` : ''}
+                            <p style="font-size: 0.85em; color: var(--secondary-text);">Est. Date: ${t.establishmentDate}</p>
+                        </div>
+                    `;
+                });
+                htmlContent += '</div>';
+                container.innerHTML = htmlContent;
+
+            } catch(err) {
+                container.innerHTML = `<p style="color:var(--danger-color);">Error loading trusts: ${err.message}</p>`;
+                console.error("Error loading trusts:", err);
+            }
+        }
+
+        function openAddTrustModal() {
+            document.getElementById('addTrustModal').style.display = 'flex';
+        }
+
+        function closeAddTrustModal() {
+            document.getElementById('addTrustModal').style.display = 'none';
+        }
+
+        async function submitTrust(e) {
+            e.preventDefault();
+            const form = e.target;
+            const trustData = {
+                trustName: form.trustName.value,
+                registrationNumber: form.registrationNumber.value,
+                establishmentDate: form.establishmentDate.value,
+                contactPerson: form.contactPerson.value,
+                email: form.email.value,
+                phone: form.phone.value,
+                address: form.address.value,
+                // Store pincodes as a comma-separated string
+                pincodes: form.pincodes.value.split(',').map(p => p.trim()).join(', '), 
+                // NEW FIELDS
+                trustImageUrl: form.trustImageUrl.value,
+                officialUrl: form.officialUrl.value,
+                // END NEW FIELDS
+                timestamp: firebase.database.ServerValue.TIMESTAMP
+            };
+
+            try {
+                // Use the trust's registration number or a unique ID if available, otherwise push
+                await db.ref('trustdetails').push(trustData);
+                showStatus("Trust registered successfully!");
+                form.reset();
+                closeAddTrustModal();
+                loadTrustDetails(); // Reload the list
+            } catch (error) {
+                showStatus(`Error registering trust: ${error.message}`, true);
+                console.error("Firebase write failed:", error);
+            }
+        }
+        
+        // --- Feedback Submission (Trust-side Quality Assessment) ---
+
+        let currentFeedbackTarget = {};
+
+        async function loadFeedbackSubmissions() {
+            const container = document.getElementById('feedbackSubmissionsContent');
+            container.innerHTML = '<p>Fetching collected donations awaiting trust assessment...</p>';
+            
+            try {
+                // Fetch all approved and collected donations
+                const snapshot = await db.ref('approvedDonations')
+                    .orderByChild('collectionStatus')
+                    .equalTo('Collected')
+                    .once('value');
+                
+                const collectedDonations = [];
+                snapshot.forEach(childSnapshot => {
+                    const d = childSnapshot.val();
+                    const key = childSnapshot.key;
+                    // Filter: only items collected by a volunteer, and for which the trust hasn't sent feedback yet
+                    if (d.collectionStatus === 'Collected' && !d.feedbackSent) {
+                        collectedDonations.push({ ...d, approvedRecordKey: key });
+                    }
+                });
+                
+                if (collectedDonations.length === 0){
+                    container.innerHTML='<p style="color:var(--accent-color); font-weight:600;">All collected donations have been assessed and feedback submitted!</p>';
+                    return;
+                }
+
+                let htmlContent = '<div>';
+                collectedDonations.forEach(d => {
+                    const date = new Date(d.approvedTimestamp);
+                    const formattedDate = date.toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+                    
+                    htmlContent += `
+                        <div class="trust-card" style="border-left-color: var(--primary-dark); background: #f1f7fe;">
+                            <h4>Collection ID: ${d.approvedRecordKey} <span style="float: right; color: var(--primary-dark); font-weight: bold; font-size: 0.9em;">COLLECTED</span></h4>
+                            <p><strong>Donor:</strong> ${d.donorName || 'N/A'} | <strong>Food:</strong> ${d.foodType} (${d.foodQuantity})</p>
+                            <p><strong>Pickup Address:</strong> ${safeSubstring(d.pickupAddress, 60)}</p>
+                            <p><strong>Collected By:</strong> ${d.collectedBy || 'N/A'}</p>
+                            <p style="font-size: 0.85em; color: var(--secondary-text);">Posted: ${formattedDate} | Collected: ${new Date(d.collectionTimestamp).toLocaleDateString('en-IN')}</p>
+                            <button class="btn-approve" 
+                                style="margin-top: 10px; background: var(--info-color);"
+                                onclick="openFeedbackModal('${d.originalDonorId}', '${d.originalDonationKey}', '${d.approvedRecordKey}', '${d.donorName}', '${d.donorPhone}', '${d.foodType}')">
+                                Submit Official Assessment
+                            </button>
+                        </div>
+                    `;
+                });
+                htmlContent += '</div>';
+                container.innerHTML = htmlContent;
+
+            } catch(err) {
+                container.innerHTML = `<p style="color:var(--danger-color);">Error loading feedback list: ${err.message}</p>`;
+                console.error("Error loading feedback list:", err);
+            }
+        }
+
+        function openFeedbackModal(donorId, donationId, approvedRecordKey, donorName, donorPhone, foodType) {
+            currentFeedbackTarget = { donorId, donationId, approvedRecordKey };
+
+            // Set hidden fields
+            document.getElementById('feedbackDonorId').value = donorId;
+            document.getElementById('feedbackDonationId').value = donationId;
+            document.getElementById('feedbackApprovedRecordKey').value = approvedRecordKey;
+            
+            // Display info
+            document.getElementById('feedbackTrustNameDisplay').textContent = window.currentTrustName;
+            document.getElementById('feedbackTrustIdDisplay').textContent = window.currentTrustId;
+            document.getElementById('feedbackDonorName').textContent = donorName;
+            document.getElementById('feedbackDonorPhone').textContent = donorPhone;
+            document.getElementById('feedbackDonationIDDisplay').textContent = donationId;
+            document.getElementById('feedbackFoodType').textContent = foodType; // Set the food type display
+
+            // Clear form fields
+            document.getElementById('feedbackForm').reset();
+            
+            document.getElementById('feedbackModal').style.display = 'flex';
+        }
+
+        function closeFeedbackModal() {
+            document.getElementById('feedbackModal').style.display = 'none';
+        }
+
+        async function submitFeedback(e) {
+            e.preventDefault();
+            
+            const form = e.target;
+            const donorId = form.feedbackDonorId.value;
+            const donationId = form.feedbackDonationId.value;
+            const approvedRecordKey = form.feedbackApprovedRecordKey.value;
+            
+            const qualityAssessment = form.qualityAssessment.value;
+            const deliveryExperience = form.deliveryExperience.value;
+            const overallFeedback = form.overallFeedback.value;
+
+            // Simple validation
+            if (!qualityAssessment || !deliveryExperience || !overallFeedback) {
+                showStatus('All assessment fields are required.', true);
+                return;
+            }
+
+            // Construct the Trust's professional assessment (structured Text)
+            const feedbackData = {
+                // Quality Assessment (Food Details & Quality)
+                foodAndPackagingAssessment: qualityAssessment,
+                // Delivery Experience
+                collectionAndDeliveryExperience: deliveryExperience,
+                // Overall Feedback & Suggestions
+                overallSummaryAndRecommendations: overallFeedback,
+
+                // Metadata
+                // FIX: Added robust fallbacks to prevent 'undefined' error during write
+                submittedByTrust: window.currentTrustName || 'Unknown Trust', 
+                submittedByTrustId: window.currentTrustId || 'N/A', 
+                timestamp: firebase.database.ServerValue.TIMESTAMP
+            };
+            
+            showStatus(`Submitting professional assessment for ${donationId}...`);
+
+            try {
+                // 1. Update the original donation record in publicuser
+                const originalPath = `publicuser/${donorId}/donations/${donationId}`;
+                await db.ref(originalPath).update({ 
+                    feedback: feedbackData, 
+                    feedbackSent: true, 
+                    lastUpdated: firebase.database.ServerValue.TIMESTAMP 
+                });
+
+                // 2. Update the approvedDonations record (used by volunteer module)
+                if (approvedRecordKey) {
+                    await db.ref(`approvedDonations/${approvedRecordKey}`).update({
+                        feedback: feedbackData, 
+                        feedbackSent: true, 
+                        lastUpdated: firebase.database.ServerValue.TIMESTAMP
+                    });
+                }
+                
+                showStatus(`Official Assessment submitted successfully for donation ${donationId}!`, false);
+                closeFeedbackModal();
+                loadDonationDetails();
+                loadFeedbackSubmissions();
+                loadAcceptedDonationHistory(true); // Refresh history data after feedback
+            } catch(err) {
+                showStatus(`Error submitting assessment: ${err.message}. Please check your Firebase Security Rules.`, true);
+                console.error("Feedback submission failed:", err);
+            }
+        }
+        
+        // --- Reports and Analytics ---
+
+        async function loadReports() {
+            const container = document.getElementById('visualizationContent');
+            container.innerHTML = '<p>Preparing charts and reports...</p>';
+            
+            // Check if Chart.js is available
+            if (typeof Chart === 'undefined') {
+                container.innerHTML = '<p style="color:var(--danger-color);">Error: Chart.js library not loaded. Please check network connection.</p>';
+                return;
+            }
+
+            try {
+                const approvedSnapshot = await db.ref('approvedDonations').once('value');
+                const approvedData = approvedSnapshot.val() || {};
+                
+                let pincodeData = {};
+                let donorData = {}; 
+                let collectedKeys = []; 
+                let approvedCount = 0;
+
+                Object.keys(approvedData).forEach(key => {
+                    const item = approvedData[key];
+                    
+                    if (item.status === 'Approved') { approvedCount++; }
+                    
+                    if (item.collectionStatus === 'Collected') { 
+                        collectedKeys.push(key); 
+                    } 
+
+                    // Collect Pincode Data
+                    if (item.pincode && item.collectionStatus === 'Collected') {
+                        const pin = String(item.pincode);
+                        pincodeData[pin] = (pincodeData[pin] || 0) + 1;
+                    }
+
+                    // Collect Donor Data
+                    if (item.donorName && item.collectionStatus === 'Collected') {
+                        const donor = item.donorName;
+                        if (!donorData[donor]) {
+                            donorData[donor] = { count: 0, lastId: null };
+                        }
+                        donorData[donor].count++;
+                        // Store the current Firebase key as a reference ID (the most recent one processed)
+                        donorData[donor].lastId = key; 
+                    }
+                });
+                
+                const collectedCount = collectedKeys.length; 
+                
+                // Clear and create report structure
+                container.innerHTML = `
+                    <div class="chart-row">
+                        <div class="feedback-summary">
+                            <h4>Total Approved Donations</h4>
+                            <span class="rating-value">${approvedCount}</span>
+                        </div>
+                        <div class="feedback-summary">
+                            <h4>Total Collections Completed</h4>
+                            <span class="rating-value" style="color: var(--primary-dark);">${collectedCount}</span>
+                        </div>
+                    </div>
+                    <div class="chart-row">
+                        <div style="width: 45%;">
+                            <canvas id="pincodeChart"></canvas>
+                        </div>
+                        <div style="width: 45%;">
+                            <canvas id="donorChart"></canvas>
+                        </div>
+                    </div>
+                `;
+
+                // Helper for pie chart data preparation
+                const preparePieData = (dataCounts, maxItems, label) => {
+                    let sorted;
+
+                    if (label === 'Donors') {
+                        // Sort by the 'count' property for donor data
+                        sorted = Object.entries(dataCounts).sort(([, a], [, b]) => b.count - a.count);
+                    } else {
+                        // Sort by the raw count value for pincode data
+                        sorted = Object.entries(dataCounts).sort(([, a], [, b]) => b - a);
+                    }
+                    
+                    let topItems = sorted.slice(0, maxItems);
+                    let otherCount = sorted.slice(maxItems).reduce((sum, [, data]) => {
+                        return sum + (label === 'Donors' ? data.count : data);
+                    }, 0);
+
+                    let labels;
+                    let counts;
+
+                    if (label === 'Donors') {
+                        // Keep: Include the last ID in the label for Donor chart as per previous request
+                        labels = topItems.map(([key, data]) => `${key} (ID: ${data.lastId})`);
+                        counts = topItems.map(([, data]) => data.count);
+                    } else {
+                        // Standard label and count extraction for Pincode chart
+                        labels = topItems.map(([key]) => key);
+                        counts = topItems.map(([, count]) => count);
+                    }
+
+                    if (otherCount > 0) {
+                        labels.push(`Other ${label} (Total: ${sorted.length - maxItems})`);
+                        counts.push(otherCount);
+                    }
+                    
+                    return {
+                        labels: labels,
+                        datasets: [{
+                            data: counts,
+                            backgroundColor: [
+                                '#004080', '#17a2b8', '#ffc107', '#28a745', '#dc3545',
+                                '#6c757d', '#343a40', '#007bff', '#e83e8c', '#6f42c1'
+                            ],
+                            hoverBackgroundColor: [
+                                '#003366', '#128699', '#cca000', '#208537', '#a92430',
+                                '#545a60', '#2a2f33', '#0062cc', '#b9316d', '#593498'
+                            ]
+                        }]
+                    };
+                };
+
+                // Chart 1: Pincode Distribution (Top 10)
+                new Chart(document.getElementById('pincodeChart'), {
+                    type: 'pie',
+                    data: preparePieData(pincodeData, 10, 'Pincodes'),
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: { position: 'top' },
+                            title: { display: true, text: 'Collections by Pincode (Top 10)', font: { size: 16 } }
+                        }
+                    }
+                });
+
+                // Chart 2: Donor Distribution (Top 10) - Includes ID in label
+                new Chart(document.getElementById('donorChart'), {
+                    type: 'pie',
+                    data: preparePieData(donorData, 10, 'Donors'),
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: { position: 'top' },
+                            title: { display: true, text: 'Donation Share by Top Public Donors', font: { size: 16 } }
+                        }
+                    }
+                });
+                
+                if (approvedCount === 0) {
+                    container.innerHTML = '<p style="text-align:center; font-weight:600;">No approved donations to generate reports yet.</p>';
+                }
+
+            } catch (error) {
+                container.innerHTML = `<p style="color:var(--danger-color); text-align:center;">Error fetching data for analysis.</p>`;
+                document.getElementById('pincodeChart').style.display = 'none';
+                document.getElementById('donorChart').style.display = 'none';
+                console.error("Visualization error:", error);
+            }
+        }
+
+    </script>
+</body>
+</html>
